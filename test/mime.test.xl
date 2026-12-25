@@ -1,7 +1,7 @@
 // Unit tests: names, types, headers and contents.
 from "std" import Option, String, println, Suite, T, suiteInit, test, suiteRun, expectEq, expectTrue, expectFalse
-from "../index" import contentType, extensionOf, extensionsOf, isCompressible, matchesMime, mimeType, parseMime, sniff
-from "../table" import EXTENSIONS, TYPES
+from "../src/index" import contentType, extensionOf, extensionsOf, isCompressible, matchesMime, mimeType, parseMime, sniff
+from "../src/table" import EXTENSIONS, TYPES
 
 fn same(t: *T, got: String, want: str) { expectTrue(t, got.equals(want)) }
 

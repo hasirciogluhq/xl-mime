@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes table.xl from the database of mime-db (https://github.com/jshttp/mime-db).
 
-    scripts/table.py <db.json> <version> > table.xl
+    scripts/table.py <db.json> <version> > src/table.xl
 """
 import json
 import sys

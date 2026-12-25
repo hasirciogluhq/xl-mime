@@ -1,6 +1,6 @@
 // The examples of README.md; test/demo.out holds what this prints.
 from "std" import println
-from "../index" import contentType, extensionOf, isCompressible, matchesMime, mimeType, parseMime, sniff
+from "../src/index" import contentType, extensionOf, isCompressible, matchesMime, mimeType, parseMime, sniff
 
 @entry fn main() -> i32 {
     println("{}", mimeType("holiday/IMG_1.JPG").unwrap())
