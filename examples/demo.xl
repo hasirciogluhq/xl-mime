@@ -1,0 +1,17 @@
+// The examples of README.md; test/demo.out holds what this prints.
+from "std" import println
+from "../index" import contentType, extensionOf, isCompressible, matchesMime, mimeType, parseMime, sniff
+
+@entry fn main() -> i32 {
+    println("{}", mimeType("holiday/IMG_1.JPG").unwrap())
+    println("{}", &contentType("index.html"))
+    println("{}", &contentType("data.unknown"))
+    println(".{}", extensionOf("application/json; charset=utf-8").unwrap())
+    println("{} {}", isCompressible("image/svg+xml"), isCompressible("image/png"))
+    println("{}", sniff("\x89PNG\r\n\x1a\n...").unwrap())
+    println("{}", matchesMime("image/*", "image/webp"))
+
+    local mime = parseMime("Text/HTML; Charset=\"utf-8\"").unwrap()
+    println("{} {}", &mime.essence(), &mime.get("charset").unwrap())
+    return 0
+}

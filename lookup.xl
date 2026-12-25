@@ -1,0 +1,76 @@
+// From names to types and back.
+from "std" import Option, String, Vec
+from "mime" import essence
+from "table" import EXTENSIONS, TYPES
+
+/// The type of a file by the end of its name: a path, a name, ".png" or "png". `None` when the extension is unknown or missing.
+export fn mimeType(path: str) -> Option<str> {
+    local start: usize = 0
+    local dot: i64 = -1
+    for i in 0..path.len {
+        if path[i] == b'/' || path[i] == b'\\' {
+            start = i + 1
+            dot = -1
+        }
+        if path[i] == b'.' { dot = i as i64 }
+    }
+    // Without a dot the text is an extension itself, unless it is a file in a directory.
+    if dot < 0 && start > 0 { return Option.None }
+    local extension = String(path[(dot + 1) as usize..]).toLowerAscii()
+    local lo: usize = 0
+    local hi = EXTENSIONS.len
+    while lo < hi {
+        local mid = (lo + hi) / 2
+        local order = extension.compare(EXTENSIONS[mid].extension)
+        if order == 0 { return Option.Some(TYPES[EXTENSIONS[mid].at as usize].name) }
+        if order < 0 { hi = mid } else { lo = mid + 1 }
+    }
+    return Option.None
+}
+
+/// The value of a `Content-Type` header for a file: its type, for text with `; charset=utf-8`, and `application/octet-stream` when
+/// it is unknown.
+export fn contentType(path: str) -> String {
+    local out = String(mimeType(path).unwrapOr("application/octet-stream"))
+    if out.startsWith("text/") { out.append("; charset=utf-8") }
+    return out
+}
+
+/// The usual extension of a type, without a dot. Parameters behind the type do not matter.
+export fn extensionOf(mime: str) -> Option<str> {
+    local at = findType(mime)
+    if at < 0 { return Option.None }
+    local all = TYPES[at as usize].extensions
+    local end: usize = 0
+    while end < all.len && all[end] != b' ' { end++ }
+    return Option.Some(all[0..end])
+}
+
+/// Every extension of a type, the usual one first.
+export fn extensionsOf(mime: str) -> Vec<String> {
+    local at = findType(mime)
+    return at < 0 ? Vec<String>() : String(TYPES[at as usize].extensions).split(" ")
+}
+
+/// Whether compressing a body of this type makes it smaller: true for text, JSON, XML and the like, false for pictures, videos and
+/// archives, which are compressed already.
+export fn isCompressible(mime: str) -> bool {
+    local at = findType(mime)
+    if at >= 0 && TYPES[at as usize].compress < 2 { return TYPES[at as usize].compress == 1 }
+    local name = essence(mime)
+    return name.startsWith("text/") || name.endsWith("+json") || name.endsWith("+xml") || name.endsWith("+text")
+}
+
+/// The row of a type in the table, or -1.
+fn findType(mime: str) -> i64 {
+    local name = essence(mime)
+    local lo: usize = 0
+    local hi = TYPES.len
+    while lo < hi {
+        local mid = (lo + hi) / 2
+        local order = name.compare(TYPES[mid].name)
+        if order == 0 { return mid as i64 }
+        if order < 0 { hi = mid } else { lo = mid + 1 }
+    }
+    return -1
+}

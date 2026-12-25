@@ -1,0 +1,138 @@
+// Unit tests: names, types, headers and contents.
+from "std" import Option, String, println, Suite, T, suiteInit, test, suiteRun, expectEq, expectTrue, expectFalse
+from "../index" import contentType, extensionOf, extensionsOf, isCompressible, matchesMime, mimeType, parseMime, sniff
+from "../table" import EXTENSIONS, TYPES
+
+fn same(t: *T, got: String, want: str) { expectTrue(t, got.equals(want)) }
+
+/// The type of a name, "" for none.
+fn typeOf(path: str) -> String { return String(mimeType(path).unwrapOr("")) }
+
+fn names(t: *T) {
+    same(t, typeOf("index.html"), "text/html")
+    same(t, typeOf("a/b.c/photo.JPeG"), "image/jpeg")
+    same(t, typeOf("C:\\x\\app.js"), "text/javascript")
+    same(t, typeOf("archive.tar.gz"), "application/gzip")
+    same(t, typeOf(".png"), "image/png")
+    same(t, typeOf("png"), "image/png")
+    same(t, typeOf("bin/png"), "")
+    same(t, typeOf("README"), "")
+    same(t, typeOf("x.d/file"), "")
+    same(t, typeOf("name."), "")
+    same(t, typeOf(""), "")
+    // Of the types that claim an extension the usual one.
+    same(t, typeOf("a.mp4"), "video/mp4")
+    same(t, typeOf("a.mp3"), "audio/mpeg")
+    same(t, typeOf("a.xml"), "application/xml")
+    same(t, typeOf("a.wasm"), "application/wasm")
+    same(t, typeOf("a.exe"), "application/x-msdownload")
+    same(t, typeOf("a.woff2"), "font/woff2")
+}
+
+fn headers(t: *T) {
+    same(t, contentType("a.css"), "text/css; charset=utf-8")
+    same(t, contentType("a.json"), "application/json")
+    same(t, contentType("a.nothing"), "application/octet-stream")
+}
+
+fn extensions(t: *T) {
+    same(t, String(extensionOf("text/html").unwrap()), "html")
+    same(t, String(extensionOf("IMAGE/JPEG ; q=1").unwrap()), "jpg")
+    expectTrue(t, extensionOf("text/none").isNone())
+    expectEq(t, extensionsOf("text/html").length() as i64, 3)
+    expectEq(t, extensionsOf("text/none").length() as i64, 0)
+}
+
+/// Every row is found, so both tables are sorted, and an extension belongs to its type.
+fn tables(t: *T) {
+    local wrong = 0
+    for row in EXTENSIONS {
+        local name = mimeType(row.extension)
+        if name.isNone() || !String(name.unwrap()).equals(TYPES[row.at as usize].name) { wrong++ }
+        local mine = String(row.extension)
+        if !extensionsOf(TYPES[row.at as usize].name).contains(&mine) { wrong++ }
+    }
+    for row in TYPES { if extensionOf(row.name).isNone() { wrong++ } }
+    expectEq(t, wrong, 0)
+}
+
+fn compressing(t: *T) {
+    for mime in ["text/html", "text/unheard-of", "application/json", "application/x.y+json", "image/svg+xml", "application/wasm"] {
+        expectTrue(t, isCompressible(*mime))
+    }
+    for mime in ["image/png", "video/mp4", "application/zip", "font/woff2", "application/unheard-of", ""] {
+        expectFalse(t, isCompressible(*mime))
+    }
+}
+
+/// The text of a header after reading and writing it, "" when it is no type.
+fn again(text: str) -> String {
+    local mime = parseMime(text)
+    return mime.isSome() ? mime.unwrap().toText() : String()
+}
+
+fn parsing(t: *T) {
+    same(t, again("text/html"), "text/html")
+    same(t, again(" Text/HTML ;CHARSET=UTF-8;x=1 "), "text/html; charset=UTF-8; x=1")
+    same(t, again("multipart/form-data; boundary=\"a b;\\\"c\\\\\"; y=2"), "multipart/form-data; boundary=\"a b;\\\"c\\\\\"; y=2")
+    same(t, again("a/b; x=1; X=2; flag; =3; z=; w=\"\";"), "a/b; x=1; w=\"\"")
+    same(t, again("a/b; x=\"open"), "a/b; x=open")
+    for bad in ["", "text", "text/", "/html", "te xt/html", "a/b/c", "; charset=utf-8"] { same(t, again(*bad), "") }
+    local problem = parseMime("application/problem+json; charset=utf-8").unwrap()
+    same(t, problem.syntax(), "json")
+    same(t, problem.get("CharSet").unwrap(), "utf-8")
+    expectTrue(t, problem.get("boundary").isNone())
+}
+
+fn patterns(t: *T) {
+    expectTrue(t, matchesMime("image/*", "image/png"))
+    expectTrue(t, matchesMime("*/*", "image/png"))
+    expectTrue(t, matchesMime("Image/PNG;q=0.5", "image/png"))
+    expectFalse(t, matchesMime("image/*", "imagex/png"))
+    expectFalse(t, matchesMime("image/png", "image/jpeg"))
+}
+
+struct Sample { bytes: str, name: str }
+
+/// The contents say the same as the name.
+fn contents(t: *T) {
+    local wrong = 0
+    for s in [
+        Sample { bytes: "\x89PNG\r\n\x1a\n\0", name: "png" }, Sample { bytes: "\xff\xd8\xff\xe0", name: "jpg" },
+        Sample { bytes: "GIF89a", name: "gif" }, Sample { bytes: "RIFF1234WEBPVP8 ", name: "webp" },
+        Sample { bytes: "RIFF1234WAVEfmt ", name: "wav" }, Sample { bytes: "RIFF1234AVI LIST", name: "avi" },
+        Sample { bytes: "\0\0\0\x20ftypisom", name: "mp4" }, Sample { bytes: "\0\0\0\x20ftypavif", name: "avif" },
+        Sample { bytes: "\0\0\0\x20ftypqt  ", name: "mov" }, Sample { bytes: "\0\0\x01\0\x01\0", name: "ico" },
+        Sample { bytes: "%PDF-1.7", name: "pdf" }, Sample { bytes: "PK\x03\x04", name: "zip" },
+        Sample { bytes: "\x1f\x8b\x08\0", name: "gz" }, Sample { bytes: "BZh91AY&SY", name: "bz2" },
+        Sample { bytes: "\xfd7zXZ\0", name: "xz" }, Sample { bytes: "7z\xbc\xaf\x27\x1c", name: "7z" },
+        Sample { bytes: "Rar!\x1a\x07\x01\0", name: "rar" }, Sample { bytes: "\0asm\x01\0\0\0", name: "wasm" },
+        Sample { bytes: "wOF2", name: "woff2" }, Sample { bytes: "OTTO", name: "otf" }, Sample { bytes: "fLaC", name: "flac" },
+        Sample { bytes: "ID3\x04", name: "mp3" }, Sample { bytes: "\x1a\x45\xdf\xa3", name: "webm" },
+        Sample { bytes: "II*\0", name: "tiff" }, Sample { bytes: "MThd\0\0\0\x06", name: "mid" },
+        Sample { bytes: "FORM1234AIFF", name: "aiff" }, Sample { bytes: "\0\x01\0\0\0", name: "ttf" }] {
+        if !String(sniff(s.bytes).unwrapOr("")).equals(&typeOf(s.name)) {
+            wrong++
+            println("{}: {} is not {}", s.name, sniff(s.bytes).unwrapOr(""), &typeOf(s.name))
+        }
+    }
+    expectEq(t, wrong, 0)
+    local tar = String(257, 0)
+    tar.append("ustar")
+    same(t, String(sniff(tar.asStr()).unwrapOr("")), "application/x-tar")
+    for text in ["", "hello", "RIFF", "RIFF1234", "GIF8", "<!DOCTYPE html>"] { expectTrue(t, sniff(*text).isNone()) }
+}
+
+@entry fn main() -> i32 {
+    local s = Suite { }
+    suiteInit(&s)
+    test(&s, "names", names)
+    test(&s, "headers", headers)
+    test(&s, "extensions", extensions)
+    test(&s, "tables", tables)
+    test(&s, "what can be compressed", compressing)
+    test(&s, "parameters", parsing)
+    test(&s, "patterns", patterns)
+    test(&s, "contents", contents)
+    return suiteRun(&s)
+}

@@ -1,0 +1,71 @@
+// The type of a file by its first bytes. The patterns are those of the MIME Sniffing Standard (https://mimesniff.spec.whatwg.org/)
+// and of the formats themselves.
+from "std" import Option, String
+
+/// `magic` stands at `at`, and `then`, when it is not empty, at `thenAt`.
+struct Signature {
+    at: usize
+    magic: str
+    thenAt: usize
+    then: str
+    mime: str
+}
+
+const SIGNATURES: [Signature; 41] = [
+    Signature { at: 0, magic: "\x89PNG\r\n\x1a\n", thenAt: 0, then: "", mime: "image/png" },
+    Signature { at: 0, magic: "\xff\xd8\xff", thenAt: 0, then: "", mime: "image/jpeg" },
+    Signature { at: 0, magic: "GIF87a", thenAt: 0, then: "", mime: "image/gif" },
+    Signature { at: 0, magic: "GIF89a", thenAt: 0, then: "", mime: "image/gif" },
+    Signature { at: 0, magic: "RIFF", thenAt: 8, then: "WEBPVP", mime: "image/webp" },
+    Signature { at: 0, magic: "BM", thenAt: 6, then: "\0\0\0\0", mime: "image/bmp" },
+    Signature { at: 0, magic: "\0\0\x01\0", thenAt: 0, then: "", mime: "image/vnd.microsoft.icon" },
+    Signature { at: 0, magic: "II*\0", thenAt: 0, then: "", mime: "image/tiff" },
+    Signature { at: 0, magic: "MM\0*", thenAt: 0, then: "", mime: "image/tiff" },
+    Signature { at: 0, magic: "\xff\x0a", thenAt: 0, then: "", mime: "image/jxl" },
+    Signature { at: 0, magic: "\0\0\0\x0cJXL \r\n\x87\n", thenAt: 0, then: "", mime: "image/jxl" },
+    Signature { at: 4, magic: "ftypavif", thenAt: 0, then: "", mime: "image/avif" },
+    Signature { at: 4, magic: "ftypheic", thenAt: 0, then: "", mime: "image/heic" },
+    Signature { at: 4, magic: "ftypM4A ", thenAt: 0, then: "", mime: "audio/mp4" },
+    Signature { at: 4, magic: "ftypqt  ", thenAt: 0, then: "", mime: "video/quicktime" },
+    Signature { at: 4, magic: "ftyp", thenAt: 0, then: "", mime: "video/mp4" },
+    Signature { at: 0, magic: "\x1a\x45\xdf\xa3", thenAt: 0, then: "", mime: "video/webm" },
+    Signature { at: 0, magic: "RIFF", thenAt: 8, then: "AVI ", mime: "video/x-msvideo" },
+    Signature { at: 0, magic: "RIFF", thenAt: 8, then: "WAVE", mime: "audio/wav" },
+    Signature { at: 0, magic: "FORM", thenAt: 8, then: "AIFF", mime: "audio/x-aiff" },
+    Signature { at: 0, magic: "ID3", thenAt: 0, then: "", mime: "audio/mpeg" },
+    Signature { at: 0, magic: "\xff\xfb", thenAt: 0, then: "", mime: "audio/mpeg" },
+    Signature { at: 0, magic: "fLaC", thenAt: 0, then: "", mime: "audio/x-flac" },
+    Signature { at: 0, magic: "OggS\0", thenAt: 0, then: "", mime: "application/ogg" },
+    Signature { at: 0, magic: "MThd\0\0\0\x06", thenAt: 0, then: "", mime: "audio/midi" },
+    Signature { at: 0, magic: "wOFF", thenAt: 0, then: "", mime: "font/woff" },
+    Signature { at: 0, magic: "wOF2", thenAt: 0, then: "", mime: "font/woff2" },
+    Signature { at: 0, magic: "OTTO", thenAt: 0, then: "", mime: "font/otf" },
+    Signature { at: 0, magic: "\0\x01\0\0\0", thenAt: 0, then: "", mime: "font/ttf" },
+    Signature { at: 0, magic: "ttcf", thenAt: 0, then: "", mime: "font/collection" },
+    Signature { at: 0, magic: "%PDF-", thenAt: 0, then: "", mime: "application/pdf" },
+    Signature { at: 0, magic: "%!PS-Adobe-", thenAt: 0, then: "", mime: "application/postscript" },
+    Signature { at: 0, magic: "PK\x03\x04", thenAt: 0, then: "", mime: "application/zip" },
+    Signature { at: 0, magic: "\x1f\x8b\x08", thenAt: 0, then: "", mime: "application/gzip" },
+    Signature { at: 0, magic: "BZh", thenAt: 4, then: "1AY&SY", mime: "application/x-bzip2" },
+    Signature { at: 0, magic: "\xfd7zXZ\0", thenAt: 0, then: "", mime: "application/x-xz" },
+    Signature { at: 0, magic: "\x28\xb5\x2f\xfd", thenAt: 0, then: "", mime: "application/zstd" },
+    Signature { at: 0, magic: "7z\xbc\xaf\x27\x1c", thenAt: 0, then: "", mime: "application/x-7z-compressed" },
+    Signature { at: 0, magic: "Rar!\x1a\x07", thenAt: 0, then: "", mime: "application/vnd.rar" },
+    Signature { at: 257, magic: "ustar", thenAt: 0, then: "", mime: "application/x-tar" },
+    Signature { at: 0, magic: "\0asm", thenAt: 0, then: "", mime: "application/wasm" },
+]
+
+/// The type of a picture, sound, video, font or archive by its first 262 bytes, or `None`. Files that are zip archives inside, such as
+/// .docx and .jar, are `application/zip`. Text has no such bytes.
+export fn sniff(bytes: str) -> Option<str> {
+    for s in SIGNATURES {
+        if has(bytes, s.at, s.magic) && has(bytes, s.thenAt, s.then) { return Option.Some(s.mime) }
+    }
+    return Option.None
+}
+
+fn has(bytes: str, at: usize, magic: str) -> bool {
+    if bytes.len < at + magic.len { return false }
+    for i in 0..magic.len { if bytes[at + i] != magic[i] { return false } }
+    return true
+}

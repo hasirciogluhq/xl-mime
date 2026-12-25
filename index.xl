@@ -1,0 +1,4 @@
+// xl-mime: media types from names and contents.
+export { mimeType, contentType, extensionOf, extensionsOf, isCompressible } from "lookup"
+export { Mime, parseMime, matchesMime } from "mime"
+export { sniff } from "sniff"
