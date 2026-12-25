@@ -1,5 +1,6 @@
 [package]
 name = "xl-mime"
 description = "Media types from file names, extensions and contents"
+root = "src"
 
 [dependencies]
